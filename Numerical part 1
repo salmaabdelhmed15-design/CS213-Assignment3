@@ -1,0 +1,56 @@
+#pragma once
+#include <set>
+
+using namespace std;
+
+class NumericalBoard {
+private:
+    int board[3][3];
+    set<int> used_nums;
+    int moves;
+
+    bool sum15(int a, int b, int c) const {
+        if (a == 0 || b == 0 || c == 0) return false;
+        return (a + b + c == 15);
+    }
+
+public:
+    NumericalBoard() {
+        moves = 0;
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                board[i][j] = 0;
+            }
+        }
+    }
+
+    bool place_number(int row, int col, int num, bool odd_player) {
+        if (row < 0 || row >= 3 || col < 0 || col >= 3) return false;
+        if (board[row][col] != 0) return false;
+        if (num < 1 || num > 9) return false;
+        if (used_nums.count(num)) return false;
+
+        bool is_odd = (num % 2 != 0);
+        if (odd_player && !is_odd) return false;
+        if (!odd_player && is_odd) return false;
+
+        board[row][col] = num;
+        used_nums.insert(num);
+        moves++;
+        return true;
+    }
+
+    bool is_win() const {
+        for (int i = 0; i < 3; i++) {
+            if (sum15(board[i][0], board[i][1], board[i][2])) return true;
+            if (sum15(board[0][i], board[1][i], board[2][i])) return true;
+        }
+        if (sum15(board[0][0], board[1][1], board[2][2])) return true;
+        if (sum15(board[0][2], board[1][1], board[2][0])) return true;
+        return false;
+    }
+
+    bool is_draw() const {
+        return (!is_win() && moves == 9);
+    }
+};
