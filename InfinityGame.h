@@ -1,17 +1,14 @@
 #pragma once
-
 #include "BoardGame_Framework.h"
 #include <deque>
 #include <utility>
 #include <vector>
-
-
 class InfinityBoard : public bgf::Board<char>
 {
 private:
     static constexpr char BLANK =' ';
-    static constexpr int MAX_MARKS =6; //3 لكل لاعب
-    std::deque<std::pair<int, int>> move_order; //احداثيات العلامات الموجودة 
+    static constexpr int MAX_MARKS =6; 
+    std::deque<std::pair<int, int>> move_order; 
 public:
     InfinityBoard();
     bool update_board(const bgf::Move<char>& move) override;
