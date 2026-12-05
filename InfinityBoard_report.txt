@@ -1,0 +1,64 @@
+1. Game Overview & Core Mechanics
+
+Infinity Tic-Tac-Toe is a dynamic variant of the classic 3 * 3 Tic-Tac-Toe
+where a maximum of six marks (three per player) can exist on the board simultaneously.
+Starting from the 7th move, each new placement automatically erases the oldest mark on the board,
+so the game has no draws and forces players to achieve a three-in-a-row alignment before their existing pieces vanish.
+
+2. Classes Used & System Architecture
+
+To adhere to the framework's Open/Closed Principle, BoardGame_Framework.h and GameEngine<char> were left completely unmodified. 
+The game extends the core framework abstractions as follows:   
+InfinityBoard (inherits from bgf::Board<char>): Encapsulates the 3 * 3 grid state, move history tracking, validation, and win/draw conditions.
+Move History Tracking (std::deque<std::pair<int, int>> move_order):
+To maintain the exact chronological order of placements with O(1) insertion and removal at both ends, 
+InfinityBoard stores cell coordinates as (row, col) pairs inside a double-ended queue (std::deque).
+update_board(bgf::Move<char> move): Validates that the target cell is within bounds and empty, 
+places the player's symbol on the grid, increments the inherited n_moves counter,
+and pushes the coordinates to the back of move_order (push_back).
+Once the number of active marks on the board exceeds 6 (move_order.size() > MAX_MARKS), 
+the oldest coordinate is retrieved and removed from the front (front() / pop_front()), 
+and its corresponding cell on the grid is reset to empty (while n_moves continues tracking total turns rather than controlling piece deletion). is_win(bgf::Player<char> player): Evaluates all rows, columns, and diagonals for three consecutive matching symbols.
+Because GameEngine invokes is_win() immediately after update_board() returns true,
+the oldest mark is guaranteed to be removed before checking for a win.
+is_draw(bgf::Player<char> player): Always returns false.
+By game rules, Infinity Tic-Tac-Toe is an infinite game that only terminates up on a player winning—and practically,
+the board never fills completely since at least three cells always remain empty.
+get_valid_moves(char symbol): Iterates over the 3 * 3 grid and returns 
+a std::vector<bgf::Move<char>> containing complete candidate moves (x, y, symbol) for all currently unoccupied cells,
+enabling seamless integration with bgf::RandomPlayer<char>.
+InfinityConsoleUI (inherits from bgf::ConsoleUI<char>): 
+Since the base ConsoleUI alone cannot handle game-specific player initialization or coordinate prompts, 
+a dedicated UI subclass (implemented by Member 4) 
+overrides setup_players() and get_human_move() to handle terminal interaction without coupling any std::cin/std::cout logic to InfinityBoard.
+
+3. Design Decisions & Challenges
+
+Design Decisions:
+Enforcing the 3-Mark Limit Inside update_board(): Rather than tracking separate per-player queues, 
+maintaining a single unified move_order deque capped at MAX_MARKS = 6 
+naturally enforces the rule that each player holds at most three marks on the board at any moment.
+Deletion-Before-Win Order:
+Handling piece expiration inside update_board() relies directly on GameEngine's execution flow, 
+which evaluates is_win() only after update_board() finishes.
+This guarantees a player cannot win using an expired mark that was supposed to vanish on that turn.
+Challenges & How They Were Solved:
+Early-Return Bug in update_board(): Initially, an early return true; statement after placing the symbol prevented new moves from being pushed into move_order,
+and prevent push_back for all moves and deque will remain empty and will never delete it.
+Restructuring the control flow ensured every valid placement is recorded in move_order before checking move_order.size() > MAX_MARKS.Synchronizing Piece Removal and Win Detection: Ensuring that the 7th move erases the 1st move before checking three-in-a-row required verifying state transitions across moves 6, 7, and 8 via standalone unit tests (test.cpp).
+
+4. Application of OOP Principles (A-PIE)
+
+Abstraction: InfinityBoard hides the internal move_order deque management and 
+automatic piece-removal mechanics behind clean, high-level overrides (update_board, is_win, is_draw).
+
+Polymorphism: bgf::GameEngine<char> holds the board via a std::shared_ptr<bgf::Board<char>> 
+smart pointer and invokes virtual methods dynamically, 
+executing the game loop identically to standard Tic-Tac-Toe without knowing the underlying board type.
+
+Inheritance: InfinityBoard inherits the 3 * 3 grid structure and n_moves counter from bgf::Board<char>, 
+specializing only the game-specific rules.
+
+Encapsulation: move_order is declared private inside InfinityBoard to prevent external tampering with move history, 
+while the inherited board matrix remains protected within bgf::Board<char> 
+so derived board classes can safely mutate grid cells inside update_board().
