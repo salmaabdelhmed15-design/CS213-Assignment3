@@ -1,13 +1,10 @@
 #include "InfinityGame.h"
-
 InfinityBoard::InfinityBoard(): bgf::Board<char>(3,3,BLANK) {}
-
 bool InfinityBoard::update_board(const bgf::Move<char>& move)
 {
     int x = move.get_x();
     int y = move.get_y();
     char sym = move.get_symbol();
-
     if(!in_bounds(x,y) || board[x][y] !=BLANK){
         return false;
     }
@@ -20,8 +17,6 @@ bool InfinityBoard::update_board(const bgf::Move<char>& move)
         board[old_x][old_y] = BLANK;
     }
     return true;
-    
-
 }
 bool InfinityBoard::is_win(const bgf::Player<char>& player) const{
     char s = player.get_symbol();
@@ -34,12 +29,11 @@ bool InfinityBoard::is_win(const bgf::Player<char>& player) const{
     return (board[0][0] == s && board[1][1] == s && board[2][2] ==s) ||
         (board[0][2] == s && board[1][1] == s && board[2][0] ==s);
 }
-
-bool InfinityBoard::is_draw(const bgf::Player<char>& player) const{
+bool InfinityBoard::is_draw(
+    const bgf::Player<char>& player
+) const {
     return false;
 }
-
-
 std::vector<bgf::Move<char>> InfinityBoard::get_valid_moves(char symbol) const{
     std::vector<bgf::Move<char>> moves;
     for(int i= 0; i< rows;++i){
