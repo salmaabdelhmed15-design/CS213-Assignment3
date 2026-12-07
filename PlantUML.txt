@@ -1,0 +1,114 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam nodesep 25
+skinparam ranksep 35
+top to bottom direction
+
+enum PlayerType {
+    HUMAN, RANDOM, AI
+}
+
+enum GameStatus {
+    IN_PROGRESS, WIN, LOSE, DRAW
+}
+
+class "Move<T>" as Move {
+    # x, y : int
+    # symbol : T
+    # origin : optional<pair>
+    + Move(...)
+    + get_x(), get_y(), get_symbol()
+    + get_origin(), has_origin()
+}
+
+abstract class "Board<T>" as Board {
+    # rows, columns, n_moves : int
+    # board : vector<vector<T>>
+    + {abstract} update_board(Move<T>) : bool
+    + {abstract} is_win(Player<T>) : bool
+    + {abstract} is_draw(Player<T>) : bool
+    + undo_move(Move<T>) : bool
+    + clone() : unique_ptr<Board<T>>
+    + get_valid_moves(T) : vector<Move<T>>
+    + get_display_matrix() : vector<vector<T>>
+}
+
+class "Player<T>" as Player {
+    # name : string
+    # symbol : T
+    # type : PlayerType
+    # boardPtr : const Board<T>*
+    + set_board_ptr(Board<T>*)
+    + choose_move() : optional<Move<T>>
+}
+
+class "RandomPlayer<T>" as RandomPlayer {
+    - rng : mt19937
+    + choose_move() : optional<Move<T>>
+}
+
+interface "UI<T>" as UI {
+    + {abstract} display_message(string)
+    + {abstract} display_board_matrix(matrix)
+    + {abstract} setup_players()
+    + {abstract} get_human_move(Player<T>)
+}
+
+abstract class "ConsoleUI<T>" as ConsoleUI {
+    # cell_width : int
+    + display_message(string)
+    + display_board_matrix(matrix)
+}
+
+class "GameEngine<T>" as GameEngine {
+    - boardPtr : shared_ptr<Board<T>>
+    - players : Player<T>[2]
+    - ui : shared_ptr<UI<T>>
+    - status : GameStatus
+    + submit_move(Move<T>) : bool
+    + step_ai() : bool
+    + run() : void
+}
+
+class XOBoard {
+    - {static} BLANK : char
+    + update_board(Move<char>) : bool
+    + undo_move(Move<char>) : bool
+    + is_win(Player<char>) : bool
+    + is_draw(Player<char>) : bool
+    + clone() : unique_ptr<Board<char>>
+    + get_valid_moves(char) : vector<Move<char>>
+}
+
+class XOMinimaxPlayer {
+    - minimax(...) : int
+    + choose_move() : optional<Move<char>>
+}
+
+class XOConsoleUI {
+    + setup_players()
+    + get_human_move(Player<char>)
+}
+
+' Inheritance
+Player <|-- RandomPlayer
+UI <|.. ConsoleUI
+Board <|-- XOBoard : T=char
+Player <|-- XOMinimaxPlayer : T=char
+ConsoleUI <|-- XOConsoleUI : T=char
+
+' Composition / Aggregation
+GameEngine o-- "1" Board : boardPtr
+GameEngine o-- "2" Player : players
+GameEngine o-- "0..1" UI : ui
+GameEngine --> GameStatus
+
+' Associations & Dependencies
+Player --> "0..1" Board : boardPtr
+Player --> PlayerType
+Board ..> Move
+UI ..> Move
+XOConsoleUI ..> XOMinimaxPlayer
+XOConsoleUI ..> RandomPlayer
+XOMinimaxPlayer ..> Board : clone()
+@enduml
