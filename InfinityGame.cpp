@@ -45,5 +45,24 @@ std::vector<bgf::Move<char>> InfinityBoard::get_valid_moves(char symbol) const{
         }
     }
     return moves;
+}
+std::array<std::shared_ptr<bgf::Player<char>>, 2> InfinityConsoleUI::setup_players() {
+    auto make = [this](const std::string& label, char sym) -> std::shared_ptr<bgf::Player<char>> {
+        std::string name = prompt_player_name(label);
+        if (prompt_player_type(label) == bgf::PlayerType::HUMAN)
+            return std::make_shared<bgf::Player<char>>(name, sym, bgf::PlayerType::HUMAN);
+        return std::make_shared<bgf::RandomPlayer<char>>(name, sym);
+    };
+    return { make("Player X", 'X'), make("Player O", 'O') };
+}
 
+std::optional<bgf::Move<char>> InfinityConsoleUI::get_human_move(const bgf::Player<char>& player) {
+    int x, y;
+    std::cout << "\n" << player.get_name() << " (" << player.get_symbol() << "), enter row and column (0-2): ";
+    while (!(std::cin >> x >> y) || x < 0 || x > 2 || y < 0 || y > 2) {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        std::cout << "Invalid input. Enter two numbers between 0 and 2: ";
+    }
+    return bgf::Move<char>(x, y, player.get_symbol());
 }
