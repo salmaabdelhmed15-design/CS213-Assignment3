@@ -1,0 +1,102 @@
+MISERE TIC-TAC-TOE (GAME 5)
+
+==================================================
+1. GAME DESCRIPTION
+==================================================
+
+Misère Tic-Tac-Toe (also known as Inverse Tic-Tac-Toe) is played on a standard 3 * 3 grid with reversed winning objectives. Instead of trying to align three marks, players aim to avoid forming a three-in-a-row line (horizontally, vertically, or diagonally) while forcing their opponent into doing so. A player immediately loses upon completing a line of three of their own marks, and the game ends in a draw if all nine cells are filled without either player forming a three-in-a-row alignment.
+==================================================
+2. CLASSES I CREATED
+==================================================
+
+Adhering strictly to the Open/Closed Principle, BoardGame_Framework.h and bgf::GameEngine<char> were left completely unmodified. The game was built by
+extending the framework's core abstractions:
+
+* MisereBoard (inherits from bgf::Board<char>):
+
+  Manages the 3 * 3 grid state, move validation/undoing, board cloning, and inverse win/loss/draw evaluation.
+
+  - update_board(const bgf::Move<char>& move) & undo_move(...):
+
+    Validates that coordinates lie within [0, 2] and that the target cell is empty (BLANK), placing or reverting the player's symbol and updating n_moves.
+
+  - is_lose(const bgf::Player<char>& player) (Core Game Rule):
+
+    Unlike standard Tic-Tac-Toe, MisereBoard overrides is_lose() to scan all 3 rows, 3 columns, and 2 diagonals for three consecutive matching symbols
+    belonging to player. if found, it returns true, signaling GameEngine that the active player has lost.
+
+  - is_win(const bgf::Player<char>& player):
+
+    Always returns false, since a player cannot win directly by making a move in Misere Tic-Tac-Toe .
+
+  - is_draw(const bgf::Player<char>& player):
+
+    Returns true when all 9 cells are occupied (n_moves == 9) and neither player is lose .
+
+  - get_valid_moves(char symbol) & clone():
+
+    Returns all unoccupied cells as bgf::Move<char> objects (enabling bgf::RandomPlayer<char> and AI search) and provides a polymorphic deep copy
+        via std::make_unique<MisereBoard>(*this).
+
+* MisereConsoleUI (inherits from bgf::ConsoleUI<char>):
+
+  Handles terminal-based player setup (setup_players()), validated [0, 2] coordinate input (get_human_move()), and grid rendering without coupling
+    any std::cin/std::cout operations to MisereBoard.
+
+* MisereMinimaxPlayer (inherits from bgf::Player<char> - Bonus Smart AI):
+
+  Implements an optimal AI opponent using Minimax on cloned board states (sim_board), evaluating sim_board.is_lose(self) as a negative terminal
+    utility (depth - 10) and sim_board.is_lose(opponent) as a positive terminal utility (10 - depth).
+
+==================================================
+4. DESIGN DECISIONS & CHALLENGES FACED
+==================================================
+
+* Design Decisions:
+
+  - Leveraging is_lose() Over is_win():
+
+    Rather than inverting player symbols inside is_win(), overriding bgf::Board<char>::is_lose() aligns directly with GameEngine's turn loop,
+        which checks is_lose() immediately after a player's move and declares the opponent the winner.
+
+  - Full-Depth Minimax for Smart AI (Bonus):
+
+    Because a 3 * 3 grid has at most 9! states, MisereMinimaxPlayer can search the entire game tree to terminal states without needing depth
+        cutoffs, guaranteeing optimal play that never falls into forced three-in-a-row traps.
+
+* Challenges & Solutions:
+  - Avoiding copying from X_O Game:
+    First i try copy from X_O game,taking (is_win(),that was not important here).
+
+  - Avoiding Accidental Self-Traps in AI Evaluation:
+
+    In standard Tic-Tac-Toe, taking the center cell (1, 1) is optimal; in Misere Tic-Tac-Toe, taking (1, 1) early is often a losing trap because it
+        participates in four potential three-in-a-row lines. Relying on exact terminal is_lose() back-propagation rather than standard Tic-Tac-Toe
+        positional heuristics ensured the AI naturally avoids central traps.
+
+  - Draw Detection Verification:
+
+    Ensuring is_draw() verifies that neither player formed a three-in-a-row on the 9th move prevented premature draw declarations when the final move
+        completed a losing line.
+
+==================================================
+5. OOP PRINCIPLES (A PIE)
+==================================================
+
+* Abstraction:
+
+  MisereBoard abstracts the inverse win/loss rule evaluation behind standard Board<char> virtual methods (update_board, is_lose, is_win, is_draw).
+
+* Polymorphism:
+
+  bgf::GameEngine<char> interacts with MisereBoard, MisereConsoleUI, and MisereMinimaxPlayer solely through base class pointers and virtual calls,
+    handling inverted loss conditions seamlessly without engine modifications.
+
+* Inheritance:
+
+  MisereBoard, MisereConsoleUI, and MisereMinimaxPlayer extend bgf::Board<char>, bgf::ConsoleUI<char>, and bgf::Player<char>, reusing grid
+   storage, move counters, and player metadata while overriding only game-specific rules.
+
+* Encapsulation:
+
+  Internal grid states, line-checking helpers, and recursive Minimax search methods are kept private/protected, exposing only clean public interfaces.

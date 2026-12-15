@@ -1,0 +1,130 @@
+================================================================================
+GAME 6: DIAMOND TIC-TAC-TOE IMPLEMENTATION & SMART AI REPORT
+================================================================================
+
+1. GAME OVERVIEW & CORE MECHANICS
+--------------------------------------------------------------------------------
+Diamond Tic-Tac-Toe is played on a diamond-shaped grid consisting of 25 playable
+cells arranged in symmetric rows of lengths 1, 3, 5, 7, 5, 3, and 1. Players
+alternate placing 'X' or 'O' in unoccupied cells. Unlike standard Tic-Tac-Toe,
+a player wins by simultaneously completing a line of 3 consecutive marks and a
+line of 4 consecutive marks in two different directions (horizontal, vertical,
+main diagonal, or anti-diagonal), with both lines permitted to share a single
+common intersection mark. If all 25 valid cells are filled without either player
+achieving this condition, the game ends in a draw.
+
+
+2. CLASSES USED & SYSTEM ARCHITECTURE
+--------------------------------------------------------------------------------
+Following the framework's Open/Closed Principle, BoardGame_Framework.h and
+bgf::GameEngine<char> were left completely unmodified. The game was implemented
+by extending the core framework abstractions across three dedicated classes:
+
+* DiamondBoard (inherits from bgf::Board<char>):
+  Manages the diamond grid geometry, move validation/undoing, board cloning,
+  and win/draw evaluation.
+  - Grid Representation (7x7 Matrix with Manhattan Distance Masking):
+    Although the playable diamond has a side length of 5 cells, rotating it by
+    45 degrees produces horizontal and vertical diagonals of length 7.
+    DiamondBoard uses a 7x7 matrix where valid playable cells satisfy the
+    Manhattan distance condition |r - 3| + |c - 3| <= 3 (initialized to
+    BLANK = ' '), while the 24 corner cells outside the diamond are masked as
+    BLOCKED = '#'.
+  - update_board(const bgf::Move<char>& move) & undo_move(...):
+    Validates that coordinates lie within [0, 6], belong to the playable diamond
+    (is_inside_diamond), and are currently BLANK before placing or reverting a
+    mark and updating n_moves.
+  - is_win(const bgf::Player<char>& player):
+    Uses the helper has_line_in_direction() to independently check all four
+    primary directions ({0,1}, {1,0}, {1,1}, {1,-1}) for contiguous segments of
+    length >= 3 (has3[4]) and length >= 4 (has4[4]). It returns true if and
+    only if there exist two distinct directions i != j such that
+    has3[i] && has4[j], preventing a single line of 4 marks from falsely
+    satisfying both requirements.
+  - is_draw(const bgf::Player<char>& player):
+    Returns true when all 25 valid cells are occupied (n_moves == 25) without
+    a winner.
+  - get_valid_moves(char symbol) & clone():
+    Returns all BLANK playable cells as bgf::Move<char> objects (supporting
+    bgf::RandomPlayer<char> and AI search) and provides a polymorphic deep copy
+    via std::make_unique<DiamondBoard>(*this).
+
+* DiamondConsoleUI (inherits from bgf::ConsoleUI<char>):
+  Overrides setup_players() (supporting Human, Random, and Smart AI opponents),
+  get_human_move() (validating [0, 6] coordinate inputs), and
+  display_board_matrix() (rendering BLOCKED cells as whitespace so the console
+  displays a clean diamond layout).
+
+* DiamondMinimaxPlayer (inherits from bgf::Player<char> - Bonus Smart AI):
+  Implements an intelligent AI agent using depth-limited Minimax with
+  Alpha-Beta Pruning on cloned board states (sim_board) without performing any
+  console I/O.
+
+
+3. DESIGN DECISIONS & CHALLENGES FACED
+--------------------------------------------------------------------------------
+* Design Decisions:
+  - Embedding the Diamond Inside a 7x7 Grid:
+    Representing the rotated diamond inside a standard 7x7 2D vector using
+    |r - 3| + |c - 3| <= 3 allowed standard row, column, and diagonal step
+    vectors (dr, dc) to work seamlessly without complex coordinate
+    transformations.
+  - Direction-Decoupled Win Detection:
+    Separating has3 and has4 flags per direction and enforcing i != j cleanly
+    handles intersecting lines (which share a common cell) while strictly
+    enforcing the two-different-directions rule.
+  - Optimizing Smart AI Performance (Bonus):
+    Because a 25-cell board has a massive game tree (25! states), running
+    full-depth Minimax would freeze the application. To make the AI responsive
+    while remaining competitive, three optimizations were implemented:
+      1. Alpha-Beta Pruning: Eliminates suboptimal branches early
+         (beta <= alpha).
+      2. Adaptive Search Depth: Uses max_depth = 3 in the early game (> 14
+         empty cells) for instant responses, and deepens to max_depth = 5 in
+         the mid-to-late game for stronger tactical play.
+      3. Heuristic Board Evaluation (evaluate_board): Rewards controlling the
+         central cell (3, 3) (+6 points) and scores partial contiguous
+         alignments of length 2 (+3), 3 (+15), and 4 (+30) when reaching the
+         depth cutoff.
+
+* Challenges & Solutions:
+  - Coordinate Range Alignment:
+    Initially restricting user input to 0-4 prevented access to the bottom and
+    right halves of the 7x7 diamond; updating input bounds in
+    DiamondConsoleUI::get_human_move() to 0-6 while relying on
+    is_inside_diamond() to reject invalid corners resolved this issue.
+
+
+4. APPLICATION OF OOP PRINCIPLES (A-PIE)
+--------------------------------------------------------------------------------
+* Abstraction:
+  DiamondBoard abstracts away the 7x7 geometric masking and directional
+  line-counting logic behind standard Board<char> virtual methods
+  (update_board, is_win, is_draw).
+
+* Polymorphism:
+  bgf::GameEngine<char> interacts with DiamondBoard, DiamondConsoleUI, and
+  DiamondMinimaxPlayer exclusively through base class interfaces
+  (Board<char>, ConsoleUI<char>, Player<char>), executing human, random, and AI
+  turns uniformly.
+
+* Inheritance:
+  DiamondBoard, DiamondConsoleUI, and DiamondMinimaxPlayer inherit core state
+  management, move counters, and player attributes from bgf::Board<char>,
+  bgf::ConsoleUI<char>, and bgf::Player<char>, overriding only game-specific
+  behaviors.
+
+* Encapsulation:
+  Internal constants (BLANK, BLOCKED), geometric helpers (is_inside_diamond),
+  line-scanning helpers (has_line_in_direction), and AI heuristic functions
+  (evaluate_board, minimax) are encapsulated as private members, exposing only
+  clean public interfaces.
+
+
+5. EXECUTION SNAPSHOTS
+--------------------------------------------------------------------------------
+[Insert screenshots here showing:
+ 1. The diamond console board layout and rejection of an out-of-diamond corner move.
+ 2. A winning state with intersecting 3-in-a-row and 4-in-a-row lines in different directions.
+ 3. Gameplay against DiamondMinimaxPlayer.]
+================================================================================
